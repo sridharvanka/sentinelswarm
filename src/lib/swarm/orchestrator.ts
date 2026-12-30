@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { requireLocalPatchLab } from '../public-demo';
 import { metric } from '@vercel/functions';
 import { saveTicketState } from '@/lib/db/store';
 import { createDraftPullRequest } from '@/lib/pr/manager';
@@ -25,6 +26,7 @@ export async function executeSwarmPipeline(
   callbacks: SwarmRunCallbacks,
   apiKeyOverride?: string
 ): Promise<SwarmTicketState> {
+  requireLocalPatchLab();
   const startedAt = Date.now();
   const state: SwarmTicketState = structuredClone(initialState);
 

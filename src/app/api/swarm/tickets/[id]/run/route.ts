@@ -1,3 +1,4 @@
+import { localLabUnavailable } from '@/lib/public-demo';
 import { acquireRepoOperation } from '@/lib/repo/operation-lock';
 import { hasAiGatewayAuth } from '@/lib/swarm/models';
 import { getTicketState } from '@/lib/db/store';
@@ -10,6 +11,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const unavailable = localLabUnavailable();
+  if (unavailable) return unavailable;
   const { id } = await context.params;
   const ticket = await getTicketState(id);
 

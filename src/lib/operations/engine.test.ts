@@ -14,6 +14,7 @@ function investigate(state: OperationsState) {
   advanceOperations(state, 3_000);
   advanceOperations(state, 8_000);
   advanceOperations(state, 16_000);
+  advanceOperations(state, 20_000);
 }
 
 describe('Operations replay correlation and boundaries', () => {
@@ -46,6 +47,8 @@ describe('Operations replay correlation and boundaries', () => {
     advanceOperations(state, 8000);
     expect(incident.status).toBe('investigating');
     advanceOperations(state, 16000);
+    expect(incident.status).toBe('challenging');
+    advanceOperations(state, 20000);
     expect(incident.status).toBe('suppressed');
     expect(incident.approval).toBeNull();
     expect(incident.events.at(-1)?.evidenceIds).toHaveLength(3);
@@ -99,11 +102,11 @@ describe('Approval and recovery contracts', () => {
   it('escalates an ineffective mitigation instead of claiming success', () => {
     const { state, incident } = setup('worker-backlog');
     investigate(state);
-    applyOperationsCommand(state, { action: 'approve', incidentId: incident.id }, 17_000);
-    advanceOperations(state, 22_000);
+    applyOperationsCommand(state, { action: 'approve', incidentId: incident.id }, 21_000);
     advanceOperations(state, 26_000);
     advanceOperations(state, 30_000);
     advanceOperations(state, 34_000);
+    advanceOperations(state, 38_000);
     expect(incident.status).toBe('escalated');
     expect(incident.verificationSamples).toHaveLength(3);
     expect(incident.verificationSamples.every((sample) => !sample.passed)).toBe(true);
@@ -115,24 +118,24 @@ describe('Approval and recovery contracts', () => {
     investigate(state);
     expect(incident.status).toBe('escalated');
     expect(incident.approval).toBeNull();
-    expect(() => applyOperationsCommand(state, { action: 'approve', incidentId: incident.id }, 20_000)).toThrow(OperationsConflict);
+    expect(() => applyOperationsCommand(state, { action: 'approve', incidentId: incident.id }, 24_000)).toThrow(OperationsConflict);
   });
 
   it('records rejection and prevents a later stale approval', () => {
     const { state, incident } = setup();
     investigate(state);
-    applyOperationsCommand(state, { action: 'reject', incidentId: incident.id, note: 'Need owner confirmation.' }, 17_000);
+    applyOperationsCommand(state, { action: 'reject', incidentId: incident.id, note: 'Need owner confirmation.' }, 21_000);
     expect(incident.status).toBe('escalated');
     expect(incident.approval?.decision).toBe('rejected');
-    expect(() => applyOperationsCommand(state, { action: 'approve', incidentId: incident.id }, 18_000)).toThrow(OperationsConflict);
+    expect(() => applyOperationsCommand(state, { action: 'approve', incidentId: incident.id }, 22_000)).toThrow(OperationsConflict);
   });
 
   it('stops verification when an operator escalates', () => {
     const { state, incident } = setup();
     investigate(state);
-    applyOperationsCommand(state, { action: 'approve', incidentId: incident.id }, 17_000);
-    advanceOperations(state, 22_000);
-    applyOperationsCommand(state, { action: 'escalate', incidentId: incident.id, note: 'Secondary signal worsened.' }, 23_000);
+    applyOperationsCommand(state, { action: 'approve', incidentId: incident.id }, 21_000);
+    advanceOperations(state, 26_000);
+    applyOperationsCommand(state, { action: 'escalate', incidentId: incident.id, note: 'Secondary signal worsened.' }, 27_000);
     advanceOperations(state, 100_000);
     expect(incident.status).toBe('escalated');
     expect(incident.verificationSamples).toHaveLength(0);

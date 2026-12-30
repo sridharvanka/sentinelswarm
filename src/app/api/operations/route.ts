@@ -1,3 +1,4 @@
+import { localLabUnavailable } from '@/lib/public-demo';
 import { z } from 'zod';
 import { advanceOperations, applyOperationsCommand, OperationsConflict } from '@/lib/operations/engine';
 import { OPERATIONS_SCENARIOS } from '@/lib/operations/scenarios';
@@ -13,6 +14,8 @@ const Command = z.discriminatedUnion('action', [
 ]);
 
 export async function GET() {
+  const unavailable = localLabUnavailable();
+  if (unavailable) return unavailable;
   try {
     return await updateOperations((state) => {
       const now = Date.now();
@@ -25,6 +28,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const unavailable = localLabUnavailable();
+  if (unavailable) return unavailable;
   // Local control endpoints must not accept cross-origin browser actions.
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) return Response.json({ error: 'Cross-origin operations are not allowed.' }, { status: 403 });

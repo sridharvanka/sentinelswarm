@@ -9,6 +9,10 @@ import { PRODUCTION_SCENARIOS } from '../src/lib/store/catalog';
 import { hasAiGatewayAuth } from '../src/lib/swarm/models';
 
 async function verify() {
+  // Explicit opt-in for this local-only handler integration check; no model is called.
+  process.env.ENABLE_LOCAL_PATCH_LAB = 'true';
+  process.env.NEXT_PUBLIC_ENABLE_LOCAL_PATCH_LAB = 'true';
+  process.env.NEXT_PUBLIC_DEMO_MODE = 'local';
   const created: string[] = [];
   const request = (payload: unknown) => new Request('http://127.0.0.1:3000/api/store/checkout', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),

@@ -1,3 +1,4 @@
+import { localLabUnavailable } from '@/lib/public-demo';
 import { acquireRepoOperation } from '@/lib/repo/operation-lock';
 import { getMergeBlockReason } from '@/lib/swarm/merge-policy';
 import { createSandboxRunner } from '@/lib/sandbox';
@@ -12,6 +13,8 @@ export async function POST(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const unavailable = localLabUnavailable();
+  if (unavailable) return unavailable;
   const { id } = await context.params;
   const release = acquireRepoOperation(`merge:${id}`);
   if (!release) return NextResponse.json({ error: 'Wait for the current repository operation to finish.' }, { status: 409 });

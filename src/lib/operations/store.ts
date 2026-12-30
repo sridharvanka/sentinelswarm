@@ -9,7 +9,7 @@ let pending: Promise<unknown> = Promise.resolve();
 export function updateOperations<T>(update: (state: OperationsState) => T | Promise<T>): Promise<T> {
   const operation = pending.then(async () => {
     const directory = process.env.VERCEL ? '/tmp/sentinelswarm-operations' : path.join(process.cwd(), '.swarm-data');
-    const file = path.join(directory, 'operations.json');
+    const file = path.join(directory, 'operations-v2.json');
     let state: OperationsState;
     try {
       state = JSON.parse(await fs.readFile(file, 'utf8')) as OperationsState;

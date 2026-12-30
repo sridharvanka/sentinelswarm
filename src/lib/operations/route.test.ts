@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { initialOperationsState } from './engine';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { advanceOperations, initialOperationsState } from './engine';
 import type { OperationsState } from './types';
 
 const memory = vi.hoisted(() => ({ state: null as OperationsState | null, saves: 0 }));
@@ -16,7 +16,8 @@ const post = (body: unknown, origin?: string) => POST(new Request('http://127.0.
   method: 'POST', headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) }, body: JSON.stringify(body),
 }));
 
-beforeEach(() => { memory.state = initialOperationsState(Date.now()); memory.saves = 0; });
+afterEach(() => vi.unstubAllEnvs());
+beforeEach(() => { vi.stubEnv('ENABLE_LOCAL_PATCH_LAB', 'true'); vi.stubEnv('NEXT_PUBLIC_ENABLE_LOCAL_PATCH_LAB', 'true'); vi.stubEnv('VERCEL', ''); vi.stubEnv('SWARM_PUBLIC_DEMO', ''); vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', ''); memory.state = initialOperationsState(Date.now()); memory.saves = 0; });
 describe('Operations control API', () => {
   it('returns a no-cache snapshot and the scenario catalog', async () => {
     const response = await GET();
@@ -58,7 +59,8 @@ describe('Operations control API', () => {
   });
   it('records and rejects a duplicate approval', async () => {
     const incident = memory.state!.incidents.find((item) => item.scenarioId === 'checkout-canary')!;
-    incident.status = 'awaiting_approval';
+    const at = memory.state!.replayStartedAt;
+    for (const elapsed of [3000, 8000, 16000, 20000]) advanceOperations(memory.state!, at + elapsed);
     expect((await post({ action: 'approve', incidentId: incident.id, note: 'Evidence reviewed.' })).status).toBe(200);
     expect(incident.status).toBe('mitigating');
     expect((await post({ action: 'approve', incidentId: incident.id })).status).toBe(409);

@@ -1,3 +1,4 @@
+import { localLabUnavailable } from '@/lib/public-demo';
 import { getSandboxNetworkPolicy } from '@/lib/sandbox';
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
@@ -6,6 +7,8 @@ import { getHeadCommitShort } from '@/lib/repo/git';
 import type { SwarmTicketState } from '@/lib/swarm/types';
 
 export async function GET() {
+  const unavailable = localLabUnavailable();
+  if (unavailable) return unavailable;
   const tickets = await listTicketStates();
   return NextResponse.json({ tickets });
 }
@@ -14,6 +17,8 @@ export async function GET() {
  * Sentry / Datadog compatible webhook endpoint to ingest a custom crash alert directly.
  */
 export async function POST(request: Request) {
+  const unavailable = localLabUnavailable();
+  if (unavailable) return unavailable;
   const body = (await request.json()) as {
     issue_id?: string;
     service?: string;

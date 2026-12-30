@@ -11,7 +11,18 @@ npm run dev
 
 Open http://127.0.0.1:3000. The server binds to the loopback interface by default. No database or GitHub account is required. Node.js, npm, and Git must be installed.
 
-The operations replay, storefront, crash capture, ticket history, and document search work without an AI key. To run the local agents, use **AI Key** in the header to enter an OpenAI API key. The key stays in browser memory and is sent to the local server for that run; it is not saved. You can instead set `OPENAI_API_KEY` in `.env.local` using `.env.example` as a template, then restart the server. Do not paste credentials into chat.
+The default interface is **INTERACTIVE DEMO · FICTIONAL SIMULATION**. It works without credentials and makes no API requests for replay state. **LOCAL PATCH LAB · DISABLED** explains why code execution is unavailable.
+
+To opt into the trusted local lab, set both flags in `.env.local`, then restart (or rebuild) the app:
+
+```dotenv
+NEXT_PUBLIC_ENABLE_LOCAL_PATCH_LAB=true
+ENABLE_LOCAL_PATCH_LAB=true
+```
+
+The server also checks both flags and rejects hosted deployments. API access requires a loopback hostname. Vercel always compiles the replay interface, even if local flags are accidentally set. Every route handler independently checks the server flag before accessing state, filesystem, models, or merge logic. Model factories also reject disabled mode before constructing a provider. No provider is instantiated at module import time.
+
+When the local lab is explicitly enabled, the storefront, crash capture, ticket history, and document search can operate without an AI key. To run the local agents, use **AI Key** in the header to enter an OpenAI API key. The key stays in browser memory and is sent to the local server for that run; it is not saved. You can instead set `OPENAI_API_KEY` in `.env.local` using `.env.example` as a template, then restart the server. Do not paste credentials into chat.
 
 1. Select a preset and check out to trigger one of three intentionally seeded bugs.
 2. Open Mission Control and run the swarm.
@@ -44,9 +55,9 @@ npm start            # Production server at http://127.0.0.1:3000
 
 The integration tests verify write boundaries, SAST rules, sandbox path confinement, operation locking, merge gates, and all three real crash → candidate branch → approved patch lifecycles. Lifecycle patches in tests are deterministic fixtures, not evidence of an AI-generated fix. The seeded target tests intentionally pass while the three demonstration bugs remain triggerable.
 
-## Deployment status
+## Deployment boundary
 
-This version is intended for one local server process. Public deployment needs authentication, durable repository state and run coordination across instances, plus a remote sandbox with real Vitest and TypeScript tooling. Vercel's temporary filesystem does not preserve local patches across instances or cold starts. Keep this app local until those requirements are implemented; do not point your existing website's domain at this project.
+The public replay is deployed on Vercel at `/sentinelswarm/demo`. The code patch lab remains local-only and is not exposed there. Turning the lab into a hosted service would require authentication, durable repository state and coordination, spending limits, and an isolated runner with real test/typecheck tooling. Vercel's temporary filesystem does not preserve patches across instances or cold starts.
 
 
 ## Operations console
@@ -60,7 +71,7 @@ The default Operations view has four workspaces:
 
 This is an explicit fictional replay, not an attached Prometheus, Sentry, Datadog, or cloud account. Scenario telemetry and hypotheses are fixtures. No monitoring services are contacted, no AI model is called, no page is sent to a person, and no production configuration is changed. The response roles are deterministic policies, not live LLM agents. Model-driven code investigation remains in the real checkout lab.
 
-The replay starts with three incidents. While the Operations console is open, it polls `/api/operations` every three seconds, advances the workflows, and introduces one new signal about every ten seconds. An open matching service/region/condition within ten minutes receives correlated signals instead of a duplicate incident. Closed incidents can recur as new incidents. Pause stops ingestion and progression; resume restarts the phase clock without replaying the paused interval. The replay does not run as an unattended background service.
+The replay starts with three incidents. While the public Operations console is open, it advances browser state every three seconds (no server polling), and introduces one new signal about every ten seconds. An open matching service/region/condition within ten minutes receives correlated signals instead of a duplicate incident. Closed incidents can recur as new incidents. Pause stops ingestion and progression; resume restarts the phase clock without replaying the paused interval. The replay does not run as an unattended background service.
 
 Use **Inject a signal** to choose any of ten scenarios, or inject an existing scenario again to see correlation. The queue includes:
 
@@ -77,9 +88,9 @@ Use **Inject a signal** to choose any of ten scenarios, or inject an existing sc
 | Transient maintenance probe | Suppress after independent recovery evidence |
 | Partner webhook errors | Hand credential coordination to the integration owner |
 
-Approval requires an explicit decision in the UI; acknowledgement alone does not authorize a mitigation. The API rejects premature, repeated, or stale approvals. Rejection and escalation stop the response. Approved scenarios move through mitigating and verifying; three passing primary-metric observations are needed before the replay claims recovery. The capacity scenario intentionally fails those checks and proposes a rollback for the owner rather than claiming it has executed one. A real deployment must also implement secondary correctness signals, calibrated observation windows, rollback execution, and durable coordination.
+Approval requires an explicit decision in the UI; acknowledgement alone does not authorize a mitigation. The API rejects premature, repeated, or stale approvals. Rejection and escalation stop the response. Approved scenarios move through mitigating and verifying; three consecutive windows with a passing primary metric, independent service probe, and secondary correctness / queue-drain check are needed before the replay claims recovery. The capacity scenario intentionally fails those checks and proposes a rollback for the owner rather than claiming it has executed one. The payment scenario intentionally improves availability while failing the missing settlement-reconciliation check. New contradictory alerts during verification stop recovery. A real deployment must replace these scripted fixtures with real telemetry, calibrated observation windows, audited rollback execution, and durable coordination.
 
-Replay state is saved separately in `.swarm-data/operations.json` using serialized atomic writes. Restarting the replay clears only that history. The store is designed for one local server process; it is not a multi-instance production store. The console retains up to 100 incident records by pruning closed incidents, and bounds repetitive correlation notifications without removing decision events. These bounds are a demo retention policy, not a production audit archive.
+Replay state is saved separately in `.swarm-data/operations-v2.json` using serialized atomic writes. Restarting the replay clears only that history. The store is designed for one local server process; it is not a multi-instance production store. The console retains up to 100 incident records by pruning closed incidents, and bounds repetitive correlation notifications without removing decision events. These bounds are a demo retention policy, not a production audit archive.
 
 Run `npm run verify` for the complete checks. Operations tests cover correlation and recurrence, pause/resume, specialist-only actions, approval rejection and staleness, three-sample recovery, failed mitigation, evidence references, malformed commands, and cross-origin control rejection. Existing checkout lifecycle tests continue to run.
 
@@ -98,6 +109,19 @@ No API key was provisioned or committed by this release. A complete live AI pipe
 
 The hosted site exposes the fictional operations replay only. It advances entirely in the visitor's browser, with session storage and an in-memory fallback. Visitors do not share incidents or decisions. The Next.js proxy blocks every API route on hosted deployments, including checkout execution, model calls, local tickets, resets, knowledge indexing, and merge controls. This remains enforced even if an OpenAI key is accidentally configured in the hosted environment.
 
-`NEXT_PUBLIC_DEMO_MODE=public` selects the public interface; `NEXT_PUBLIC_BASE_PATH=/sentinelswarm/demo` places assets and routes under the website path. A Vercel project route proxies only that prefix to the demo deployment. The explainer is a separate page in the portfolio repository. Local development retains the checkout and code lab.
+`NEXT_PUBLIC_DEMO_MODE=public` selects the public interface; `NEXT_PUBLIC_BASE_PATH=/sentinelswarm/demo` places assets and routes under the website path. A Vercel project route proxies only that prefix to the demo deployment. The explainer is a separate page in the portfolio repository. Local development defaults to replay; both explicit flags are required to reveal and run the code lab.
 
 The public replay is deterministic and does not call OpenAI. The direct OpenAI configuration is for trusted local investigation. Making remote AI or arbitrary code execution available publicly would require a separately designed authentication, rate limiting, durable state, spend control, and sandbox boundary.
+
+
+## Investigate → Decide → Verify and exports
+
+A separate **Challenger** phase records the counter-hypothesis and scenario-specific side effects before releasing a recommendation. The response track lists each stage's **Tools & Authority**. A **Why an engineer must decide** panel explains missing evidence, conflicting hypotheses, blast-radius gates, rejection, or failed recovery. All of these are prescribed scenario policies, not live model reasoning.
+
+Evidence links focus the specific alert/canary/dependency record, or the unique post-action check record. **Export Incident Summary (Markdown)** includes impact, hypothesis, challenge, approval, unresolved questions, verification checks, and an evidence-linked timeline for pasting into an incident-review tool such as PIR Generator. **Export replay (JSON)** downloads the current visitor's state and scenario catalog with fictional/deterministic provenance. Neither export uploads anything or imports arbitrary replay data.
+
+Replay storage v2 intentionally starts a fresh replay rather than treating old single-metric recovery history as newly verified. Stored browser data is validated; malformed data falls back to a fresh replay. Prior local history files are retained.
+
+### Verified build failure
+
+Vercel deployment `dpl_8ogMVnf9JTSCRpNbdPTRXH8VfWR7` at commit `a53a420` failed because `src/app/layout.tsx` imported `./globals.css`, which was absent from that commit. The stylesheet was restored before this hardening work. The local stale `node_modules` also lacked the already-locked `@ai-sdk/openai` package; clean `npm ci` resolves that separate local failure. No API key is needed to compile or prerender the app.

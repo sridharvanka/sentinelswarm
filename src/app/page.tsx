@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
@@ -13,10 +14,10 @@ import {
 } from 'lucide-react';
 import { PUBLIC_DEMO } from '@/lib/public-demo';
 import { OperationsConsole } from '@/components/operations/OperationsConsole';
-import { LiveStorefront } from '@/components/LiveStorefront';
-import { MemoryExplorer } from '@/components/MemoryExplorer';
-import { MissionControl } from '@/components/MissionControl';
-import { PullRequestReview } from '@/components/PullRequestReview';
+const LiveStorefront = dynamic(() => import('@/components/LiveStorefront').then((module) => module.LiveStorefront));
+const MemoryExplorer = dynamic(() => import('@/components/MemoryExplorer').then((module) => module.MemoryExplorer));
+const MissionControl = dynamic(() => import('@/components/MissionControl').then((module) => module.MissionControl));
+const PullRequestReview = dynamic(() => import('@/components/PullRequestReview').then((module) => module.PullRequestReview));
 import type { RoleModelProfile } from '@/lib/swarm/models';
 import type { SwarmEvent, SwarmTicketState } from '@/lib/swarm/types';
 
@@ -215,10 +216,10 @@ export default function HomePage() {
   if (PUBLIC_DEMO) return (
     <div className="min-h-screen">
       <header className="border-b border-slate-800 bg-[#0b111b]"><div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-        <div className="flex items-center gap-3"><Cpu className="h-6 w-6 text-sky-200" /><div><h1 className="text-sm font-semibold text-slate-100">SentinelSwarm</h1><p className="mt-1 text-[11px] text-slate-500">Reliability operations · Interactive replay</p></div></div>
+        <div className="flex items-center gap-3"><Cpu className="h-6 w-6 text-sky-200" /><div><h1 className="text-sm font-semibold text-slate-100">SentinelSwarm</h1><p className="mt-1 text-[11px] text-slate-500">INTERACTIVE DEMO · FICTIONAL SIMULATION</p></div></div>
         <nav className="flex gap-5 text-xs text-slate-400" aria-label="Project navigation"><a className="hover:text-slate-100" href="https://sridharvanka.me/sentinelswarm">How it works ↗</a><a className="hover:text-slate-100" href="https://github.com/sridharvanka/sentinelswarm" target="_blank" rel="noreferrer">Source code ↗</a><a className="hover:text-slate-100" href="https://sridharvanka.me">Sridhar Vanka ↗</a></nav>
       </div></header>
-      <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6"><OperationsConsole liveTickets={[]} onOpenLiveTicket={() => {}} onOpenLab={() => {}} /></main>
+      <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6"><p className="mb-4 rounded border border-slate-700 px-3 py-2 text-xs text-slate-400"><strong>LOCAL PATCH LAB · DISABLED</strong> — This replay uses no API keys, AI calls, or external actions.</p><OperationsConsole liveTickets={[]} onOpenLiveTicket={() => {}} onOpenLab={() => {}} /></main>
     </div>
   );
 
@@ -244,7 +245,7 @@ export default function HomePage() {
                 </a>
               </div>
               <p className="text-[11px] text-slate-400">
-                Reliability operations · From signal to verified recovery
+                LOCAL PATCH LAB · Explicitly enabled on this machine
               </p>
             </div>
           </div>

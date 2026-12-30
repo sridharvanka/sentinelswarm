@@ -9,7 +9,8 @@ import { GET, POST } from '@/app/api/operations/route';
 let temporary: string;
 beforeEach(async () => {
   temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'sentinel-ops-test-'));
-  vi.stubEnv('VERCEL', '');
+  vi.stubEnv('VERCEL', ''); vi.stubEnv('SWARM_PUBLIC_DEMO', ''); vi.stubEnv('NEXT_PUBLIC_DEMO_MODE', '');
+  vi.stubEnv('ENABLE_LOCAL_PATCH_LAB', 'true'); vi.stubEnv('NEXT_PUBLIC_ENABLE_LOCAL_PATCH_LAB', 'true');
   vi.spyOn(process, 'cwd').mockReturnValue(temporary);
 });
 afterEach(async () => {
@@ -23,7 +24,7 @@ describe('Persisted operations replay', () => {
     await Promise.all(Array.from({ length: 12 }, (_, index) => updateOperations((state) => {
       ingestSignal(state, 'identity-security', Date.now() + index);
     })));
-    const saved = JSON.parse(await fs.readFile(path.join(temporary, '.swarm-data', 'operations.json'), 'utf8'));
+    const saved = JSON.parse(await fs.readFile(path.join(temporary, '.swarm-data', 'operations-v2.json'), 'utf8'));
     expect(saved.signalsReceived).toBe(15);
     expect(saved.signalsCorrelated).toBe(11);
     expect(saved.incidents).toHaveLength(4);
@@ -37,7 +38,7 @@ describe('Persisted operations replay', () => {
     expect(count).toBe(3);
   });
   it('preserves a corrupt file and reports an error rather than silently resetting history', async () => {
-    const file = path.join(temporary, '.swarm-data', 'operations.json');
+    const file = path.join(temporary, '.swarm-data', 'operations-v2.json');
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, 'broken-json');
     expect((await GET()).status).toBe(500);

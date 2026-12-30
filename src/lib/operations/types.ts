@@ -1,4 +1,4 @@
-export type IncidentStatus = 'detected' | 'triaging' | 'investigating' | 'awaiting_approval' | 'mitigating' | 'verifying' | 'resolved' | 'escalated' | 'suppressed';
+export type IncidentStatus = 'detected' | 'triaging' | 'investigating' | 'challenging' | 'awaiting_approval' | 'mitigating' | 'verifying' | 'resolved' | 'escalated' | 'suppressed';
 export type SignalKind = 'canary' | 'error' | 'latency' | 'data' | 'capacity' | 'security' | 'dependency' | 'cost' | 'correctness' | 'noise';
 export type Severity = 'P0' | 'P1' | 'P2' | 'P3';
 export interface Evidence {
@@ -32,6 +32,15 @@ export interface IncidentEvent {
   detail: string;
   evidenceIds: string[];
 }
+export interface RecoveryCheck extends Evidence {
+  passed: boolean;
+}
+export interface ChallengerCheck {
+  at: number;
+  alternative: string;
+  sideEffect: string;
+  evidenceIds: string[];
+}
 export interface OperationsIncident {
   id: string;
   scenarioId: string;
@@ -43,7 +52,9 @@ export interface OperationsIncident {
   signalCount: number;
   acknowledged: boolean;
   approval: null | { decision: 'approved' | 'rejected'; at: number; note: string };
-  verificationSamples: Array<{ at: number; value: number; passed: boolean }>;
+  challenger: ChallengerCheck | null;
+  pauseReason: string | null;
+  verificationSamples: Array<{ at: number; value: number; passed: boolean; checks: RecoveryCheck[] }>;
   events: IncidentEvent[];
 }
 export interface OperationsState {
@@ -70,7 +81,7 @@ export type OperationsCommand =
 
 export const STATUS_LABELS: Record<IncidentStatus, string> = {
   detected: 'New signal', triaging: 'Correlating', investigating: 'Investigating',
-  awaiting_approval: 'Needs approval', mitigating: 'Mitigating', verifying: 'Verifying recovery',
+  challenging: 'Challenging the plan', awaiting_approval: 'Needs approval', mitigating: 'Mitigating', verifying: 'Verifying recovery',
   resolved: 'Recovered', escalated: 'Needs an engineer', suppressed: 'Noise suppressed',
 };
 export const TERMINAL_STATUSES: IncidentStatus[] = ['resolved', 'escalated', 'suppressed'];

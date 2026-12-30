@@ -1,12 +1,15 @@
 import { createOpenAI } from '@ai-sdk/openai';
 import { createGateway } from 'ai';
 import type { AgentRole } from './types';
+import { requireLocalPatchLab } from '../public-demo';
 
 export function getAiProvider(): 'openai' | 'gateway' {
   return process.env.AI_PROVIDER === 'gateway' ? 'gateway' : 'openai';
 }
 
 export function resolveLanguageModel(modelId: string, apiKeyOverride?: string) {
+  requireLocalPatchLab();
+  if (!hasAiGatewayAuth(apiKeyOverride)) throw new Error('Configure credentials for the selected AI provider before running the local patch lab.');
   if (getAiProvider() === 'openai') {
     if (!modelId.startsWith('openai/') && !modelId.startsWith('gpt-')) {
       throw new Error('Direct OpenAI mode requires an OpenAI model. Update SWARM_MODEL_* or use AI_PROVIDER=gateway.');
@@ -17,6 +20,8 @@ export function resolveLanguageModel(modelId: string, apiKeyOverride?: string) {
 }
 
 export function resolveEmbeddingModel() {
+  requireLocalPatchLab();
+  if (!hasAiGatewayAuth()) throw new Error('Configure credentials before running local embeddings.');
   const id = getEmbeddingModelId();
   return getAiProvider() === 'openai'
     ? createOpenAI({ apiKey: process.env.OPENAI_API_KEY }).embedding(id.replace(/^openai\//, ''))

@@ -6,6 +6,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe('Isolated public visitor replay', () => {
+  it('recovers from a structurally corrupt saved replay instead of crashing the console', async () => {
+    values.set('sentinelswarm-public-replay-v2', JSON.stringify({ schema: 1, incidents: [{ scenarioId: 'checkout-canary' }] }));
+    const replay = await import('./browser-replay');
+    expect(replay.readBrowserReplay(0).state.incidents).toHaveLength(3);
+    expect(replay.readBrowserReplay(3000).state.incidents[0].events.length).toBeGreaterThan(1);
+  });
   it('uses browser state and returns snapshots that cannot mutate the source state', async () => {
     const replay = await import('./browser-replay');
     const first = replay.readBrowserReplay(0);

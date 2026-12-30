@@ -1,3 +1,4 @@
+import { localLabUnavailable } from '@/lib/public-demo';
 import { getSandboxNetworkPolicy } from '@/lib/sandbox';
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
@@ -31,6 +32,8 @@ function parseFrameFromStack(stack: string): { file: string; line: number | null
 }
 
 export async function POST(request: Request) {
+  const unavailable = localLabUnavailable();
+  if (unavailable) return unavailable;
   const start = Date.now();
   try {
     const body = (await request.json()) as CheckoutApiBody;

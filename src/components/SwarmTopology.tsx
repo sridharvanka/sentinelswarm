@@ -90,6 +90,13 @@ export function SwarmTopology({
   reproGatePassed,
   securityVerdict,
 }: SwarmTopologyProps) {
+  const authority: Record<string, string> = {
+    explorer: 'Read repository and ADRs; propose file scope; cannot write or merge.',
+    repro: 'Read source; write reproduction tests in a temporary workspace; cannot change live code.',
+    patch: 'Read reproduction; propose source edits in a temporary workspace; live application requires human approval.',
+    reviewer: 'Read diff and run static checks; request changes or recommend approval; cannot merge.',
+    pr: 'Read verified patch and tests; prepare draft PR; merge requires explicit human approval.',
+  };
   const states = resolveNodeStates(status, reproGatePassed, securityVerdict);
 
   const stages = [
@@ -117,7 +124,7 @@ export function SwarmTopology({
     {
       key: 'reviewer' as const,
       title: 'Security Reviewer',
-      sub: 'Isolated Audit · SAST · Lint',
+      sub: 'Diff review · Static checks · Typecheck',
       icon: ShieldCheck,
       badge: 'Rule Model',
     },
@@ -144,7 +151,7 @@ export function SwarmTopology({
         >
           <Bot className="h-3.5 w-3.5" />
           <span>Tech Lead (Supervisor)</span>
-          <StateIcon state={states.lead} />
+          <StateIcon state={states.lead} /><span className="text-[10px]">Tools &amp; Authority: read crash state; route agents and propose PR; human approves merge.</span>
         </div>
       </div>
 
@@ -164,7 +171,7 @@ export function SwarmTopology({
                   </div>
                   <StateIcon state={nodeState} />
                 </div>
-                <p className="mt-2 text-[11px] text-slate-400">{stage.sub}</p>
+                <p className="mt-2 text-[11px] text-slate-400">{stage.sub}</p><p className="mt-2 text-[10px] text-slate-400"><strong>Tools &amp; Authority:</strong> {authority[stage.key]}</p>
                 <div className="mt-2 flex items-center justify-between">
                   <span className="rounded bg-slate-900/90 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
                     {stage.badge}
