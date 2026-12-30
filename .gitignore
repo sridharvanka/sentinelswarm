@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+.env
+.env*.local
+.swarm-data/
+target-repo/node_modules/
+target-repo/.git/
+.vercel
+*.log
+.DS_Store
+
+.site-work/
+.release-work/
+*.tsbuildinfo
+.env.*
+!.env.example

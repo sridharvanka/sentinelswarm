@@ -1,0 +1,162 @@
+import type { IncidentScenario } from './types';
+
+// All names, telemetry, and interventions in this catalog are fictional replay fixtures.
+export const OPERATIONS_SCENARIOS: IncidentScenario[] = [
+  {
+    id: 'checkout-canary', kind: 'canary', title: 'Checkout canary is rejecting valid orders',
+    service: 'checkout-api', region: 'us-east-1', severity: 'P1', team: 'Commerce on-call',
+    sources: ['Canary analysis', 'Sentry', 'Synthetic checkout'],
+    impact: 'The 5% release cohort has a 4.8% checkout failure rate. The stable cohort remains healthy.',
+    hypothesis: 'Release v2.14 introduced an unsafe promo lookup on guest orders above $100.',
+    alternative: 'A payment dependency failure could produce similar customer symptoms.',
+    missingEvidence: 'A code-level reproduction is still needed before proposing a permanent source fix.',
+    evidence: [
+      { id: 'CAN-1', source: 'Canary analysis', title: 'New release diverges from control', detail: 'v2.14: 4.8% errors across 12,400 requests. Stable v2.13: 0.2% across 236,000 requests. Both cohorts share region and payment provider.' },
+      { id: 'CAN-2', source: 'Sentry', title: 'One exception dominates the release cohort', detail: "91% of new errors: TypeError reading discountCode in pricing.ts. First seen immediately after the v2.14 deployment." },
+      { id: 'CAN-3', source: 'Synthetic checkout', title: 'Guest path fails; member path succeeds', detail: '8/8 guest orders without a promo failed; 8/8 member control orders succeeded. Payment provider health check is green.' },
+    ],
+    metric: { name: 'Checkout error rate', unit: '%', baseline: 0.2, breached: 4.8, threshold: 1, direction: 'above' },
+    action: { title: 'Pause the canary and return its traffic to stable', detail: 'Freeze the release at 5% and route that cohort to v2.13. Prepare a separate code investigation after containment.', risk: 'Release delayed; a traffic change affects the canary cohort.', rollback: 'Restore the previous 5% allocation after a verified fix and a fresh canary.', evidenceIds: ['CAN-1', 'CAN-2', 'CAN-3'], mode: 'approval' },
+  },
+  {
+    id: 'search-latency', kind: 'latency', title: 'Search tail latency rose after a query change',
+    service: 'search-api', region: 'eu-west-1', severity: 'P1', team: 'Search platform',
+    sources: ['Prometheus', 'Distributed traces', 'Deploy events'],
+    impact: 'Search p99 is 1.8 seconds; 7% of sampled sessions exceed the 800 ms objective.',
+    hypothesis: 'The new query planner increases database fan-out and saturates the connection pool.',
+    alternative: 'A regional database capacity problem remains possible.', missingEvidence: 'Compare query plans before approving a permanent tuning change.',
+    evidence: [
+      { id: 'LAT-1', source: 'Prometheus', title: 'Latency breach persists for five windows', detail: 'p99 rose from 310 ms to 1,840 ms. Request volume changed by only 3%.' },
+      { id: 'LAT-2', source: 'Distributed traces', title: 'Database wait dominates slow requests', detail: '84% of slow request duration is pool wait; database CPU remains at 48%.' },
+      { id: 'LAT-3', source: 'Deploy events', title: 'New planner enabled in the affected region', detail: 'query_planner_v3 enabled six minutes before the latency alert. The control region still uses v2.' },
+    ],
+    metric: { name: 'Search p99', unit: 'ms', baseline: 310, breached: 1840, threshold: 800, direction: 'above' },
+    action: { title: 'Disable the new query planner in the affected region', detail: 'Restore the previous planner flag for eu-west-1 and observe tail latency and error rate.', risk: 'Search ranking may temporarily use the older planner.', rollback: 'Re-enable the flag only after query-plan review and load testing.', evidenceIds: ['LAT-1', 'LAT-2', 'LAT-3'], mode: 'approval' },
+  },
+  {
+    id: 'analytics-freshness', kind: 'data', title: 'Revenue dashboard is serving stale data',
+    service: 'revenue-pipeline', region: 'global', severity: 'P2', team: 'Data platform',
+    sources: ['Freshness monitor', 'Pipeline scheduler', 'Schema registry'],
+    impact: 'Three downstream dashboards are 47 minutes behind. Customer transactions continue to succeed.',
+    hypothesis: 'A producer schema change caused the consumer to reject the latest partition.',
+    alternative: 'Late upstream delivery could also delay the partition.', missingEvidence: 'A data owner must confirm the new column mapping before any backfill.',
+    evidence: [
+      { id: 'DAT-1', source: 'Freshness monitor', title: 'Freshness objective breached', detail: 'Newest committed partition is 47 minutes old against a 15-minute freshness objective.' },
+      { id: 'DAT-2', source: 'Pipeline scheduler', title: 'Retries fail at the same transform', detail: 'Three retries failed with unknown field settlement_currency; upstream raw partitions are complete.' },
+      { id: 'DAT-3', source: 'Schema registry', title: 'Producer schema changed', detail: 'Schema 183 added settlement_currency. Consumer still validates against schema 182.' },
+    ],
+    metric: { name: 'Data age', unit: 'min', baseline: 4, breached: 47, threshold: 15, direction: 'above' },
+    action: { title: 'Ask the data owner to approve a schema mapping', detail: 'Attach the rejected partition, schema diff, and proposed idempotent backfill range. Do not replay financial data automatically.', risk: 'An incorrect mapping could change reported revenue.', rollback: 'Retain the existing partitions and stage corrected output for reconciliation.', evidenceIds: ['DAT-1', 'DAT-2', 'DAT-3'], mode: 'human' },
+  },
+  {
+    id: 'worker-backlog', kind: 'capacity', title: 'Notification backlog is growing faster than workers drain it',
+    service: 'notification-workers', region: 'us-east-1', severity: 'P2', team: 'Messaging infrastructure',
+    sources: ['CloudWatch', 'Queue telemetry', 'Autoscaler'],
+    impact: 'Account notifications are delayed by 12 minutes. No messages have been discarded.',
+    hypothesis: 'A campaign burst has outpaced worker throughput; downstream rate limits may also constrain recovery.',
+    alternative: 'Adding workers may not help if the delivery provider is the actual bottleneck.', missingEvidence: 'Verify provider throttles before increasing capacity beyond the initial step.',
+    evidence: [
+      { id: 'CAP-1', source: 'Queue telemetry', title: 'Queue age crosses its objective', detail: 'Oldest message: 720 seconds. Arrival rate 9,200/min; completion rate 6,100/min.' },
+      { id: 'CAP-2', source: 'Autoscaler', title: 'Workers reached the configured ceiling', detail: '20/20 workers active; 91% utilization; no unhealthy worker instances.' },
+      { id: 'CAP-3', source: 'CloudWatch', title: 'Provider throttles appear in the same window', detail: 'Delivery provider returns intermittent 429 responses. More concurrency could amplify throttling.' },
+    ],
+    metric: { name: 'Oldest message age', unit: 's', baseline: 18, breached: 720, threshold: 120, direction: 'above' },
+    action: { title: 'Trial a bounded worker increase from 20 to 24', detail: 'Increase one step with the existing provider rate limiter. Stop if queue age does not improve in three observation windows.', risk: 'Additional compute spend; provider throttling may limit throughput.', rollback: 'Return to 20 workers and escalate if the queue does not drain.', evidenceIds: ['CAP-1', 'CAP-2', 'CAP-3'], mode: 'approval', verificationFails: true },
+  },
+  {
+    id: 'identity-security', kind: 'security', title: 'Authentication failures cluster around a privileged client',
+    service: 'identity-api', region: 'us-west-2', severity: 'P1', team: 'Identity security on-call',
+    sources: ['Identity audit', 'WAF', 'Client telemetry'],
+    impact: 'One service client has repeated denied requests. No successful privileged access has been observed.',
+    hypothesis: 'A stale client credential or an unauthorized caller is repeatedly attempting privileged access.',
+    alternative: 'An incomplete credential rotation may explain the same pattern.', missingEvidence: 'The security owner must establish caller identity before credential revocation.',
+    evidence: [
+      { id: 'SEC-1', source: 'Identity audit', title: 'Denied requests rise sharply', detail: '340 failed authentications/min for client batch-exporter; all privileged requests were denied.' },
+      { id: 'SEC-2', source: 'WAF', title: 'Caller network differs from the allowlisted worker pool', detail: 'Requests originate outside the expected worker egress range. Credentials and full addresses are redacted.' },
+      { id: 'SEC-3', source: 'Client telemetry', title: 'Rotation is not confirmed', detail: 'The last scheduled key rotation has no matching client rollout completion event.' },
+    ],
+    metric: { name: 'Denied authentications', unit: '/min', baseline: 3, breached: 340, threshold: 30, direction: 'above' },
+    action: { title: 'Escalate to identity security with a preserved audit trail', detail: 'Keep access controls in place. Request owner confirmation before revoking or rotating the client credential.', risk: 'Credential revocation could interrupt a legitimate export job.', rollback: 'Security owner controls any credential lifecycle change.', evidenceIds: ['SEC-1', 'SEC-2', 'SEC-3'], mode: 'human' },
+  },
+  {
+    id: 'payment-dependency', kind: 'dependency', title: 'Payment-provider timeouts affect one region',
+    service: 'payments-gateway', region: 'ap-south-1', severity: 'P1', team: 'Payments reliability',
+    sources: ['Synthetic probes', 'Distributed traces', 'Provider health'],
+    impact: '6.2% of payment authorizations time out in ap-south-1; other regions remain within objective.',
+    hypothesis: 'The primary provider endpoint is degraded in the affected region.',
+    alternative: 'A network path failure between our region and the provider could cause the same symptom.', missingEvidence: 'Settlement reconciliation must confirm no duplicate authorizations after failover.',
+    evidence: [
+      { id: 'DEP-1', source: 'Synthetic probes', title: 'Independent probes reproduce the timeout', detail: 'Three probe locations show 6.2% timeouts for the primary endpoint; standby health probes remain green.' },
+      { id: 'DEP-2', source: 'Distributed traces', title: 'Time is spent outside the gateway', detail: 'Gateway processing p99 is stable at 45 ms. Provider connection time exceeds 3 seconds on failures.' },
+      { id: 'DEP-3', source: 'Provider health', title: 'Standby has headroom', detail: 'Standby endpoint has 62% spare authorization capacity; idempotency tokens are present on sampled requests.' },
+    ],
+    metric: { name: 'Authorization timeout rate', unit: '%', baseline: 0.1, breached: 6.2, threshold: 1, direction: 'above' },
+    action: { title: 'Move 10% of new authorizations to the standby', detail: 'Use existing idempotency controls and a bounded traffic shift. Observe timeouts before any wider change.', risk: 'Payment routing affects money movement and requires payments-owner approval.', rollback: 'Restore primary routing if standby errors rise; preserve idempotency tokens.', evidenceIds: ['DEP-1', 'DEP-2', 'DEP-3'], mode: 'approval' },
+  },
+  {
+    id: 'cache-cost', kind: 'cost', title: 'Cache misses are driving unexpected inference spend',
+    service: 'recommendation-api', region: 'us-east-1', severity: 'P2', team: 'Recommendations platform',
+    sources: ['Cost anomaly detector', 'Cache telemetry', 'Configuration audit'],
+    impact: 'Hourly inference spend is $420 versus a $95 baseline, with flat customer traffic.',
+    hypothesis: 'A cache TTL configuration change increased repeated inference calls.',
+    alternative: 'A change in request mix could reduce cache reuse without a configuration defect.', missingEvidence: 'Confirm recommendation freshness requirements before restoring the longer TTL.',
+    evidence: [
+      { id: 'CST-1', source: 'Cost anomaly detector', title: 'Spend rises without traffic growth', detail: '$420/hour projected from observed requests, versus $95/hour baseline. Customer traffic is within 2% of normal.' },
+      { id: 'CST-2', source: 'Cache telemetry', title: 'Cache hit rate collapses', detail: 'Hit rate fell from 89% to 21%; repeated normalized prompts account for most additional model calls.' },
+      { id: 'CST-3', source: 'Configuration audit', title: 'TTL shortened in the same window', detail: 'recommendation_cache_ttl changed from 900 seconds to 15 seconds seven minutes before the anomaly.' },
+    ],
+    metric: { name: 'Projected inference spend', unit: '$/h', baseline: 95, breached: 420, threshold: 150, direction: 'above' },
+    action: { title: 'Restore the previous cache TTL for stable recommendations', detail: 'Return the affected cache to its previous 900-second TTL and verify both spend and freshness.', risk: 'Recommendations may remain cached for up to 15 minutes.', rollback: 'Revert TTL if freshness checks fail.', evidenceIds: ['CST-1', 'CST-2', 'CST-3'], mode: 'approval' },
+  },
+  {
+    id: 'settlement-correctness', kind: 'correctness', title: 'Settlement reconciliation found duplicate ledger entries',
+    service: 'settlement-ledger', region: 'global', severity: 'P0', team: 'Finance systems incident commander',
+    sources: ['Reconciliation job', 'Ledger invariants', 'Consumer offsets'],
+    impact: '17 ledger records share a settlement key. Customer-facing balances have not yet been reconciled.',
+    hypothesis: 'A consumer replay crossed an idempotency boundary during a partition rebalance.',
+    alternative: 'The reconciliation job could itself be joining the ledger incorrectly.', missingEvidence: 'Finance must establish whether duplicate records correspond to actual duplicate money movement.',
+    evidence: [
+      { id: 'FIN-1', source: 'Reconciliation job', title: 'Settlement uniqueness invariant failed', detail: '17 duplicate keys detected in the last partition; the same check passed for the previous partition.' },
+      { id: 'FIN-2', source: 'Ledger invariants', title: 'Record count does not establish monetary loss', detail: 'Duplicate ledger records are confirmed. External settlement confirmation is still pending.' },
+      { id: 'FIN-3', source: 'Consumer offsets', title: 'Consumer replay overlaps affected records', detail: 'A partition rebalance replayed 240 messages; all duplicate keys fall within that interval.' },
+    ],
+    metric: { name: 'Duplicate settlement keys', unit: 'keys', baseline: 0, breached: 17, threshold: 0, direction: 'above' },
+    action: { title: 'Page the finance incident commander; preserve the ledger', detail: 'Prepare the affected key set and reconciliation evidence. Do not delete, reverse, or replay financial records automatically.', risk: 'An incorrect repair could create or conceal financial discrepancies.', rollback: 'Any correction requires a reviewed reconciliation plan and an immutable audit record.', evidenceIds: ['FIN-1', 'FIN-2', 'FIN-3'], mode: 'human' },
+  },
+  {
+    id: 'transient-probe', kind: 'noise', title: 'A single health probe failed during planned maintenance',
+    service: 'catalog-api', region: 'eu-west-1', severity: 'P3', team: 'Commerce on-call',
+    sources: ['Synthetic probes', 'Maintenance calendar', 'Error-rate monitor'],
+    impact: 'One synthetic probe failed. Sampled real customer requests remain within the availability objective.',
+    hypothesis: 'The failure is an expected transient during the scheduled instance rotation.',
+    alternative: 'A small customer cohort could be affected despite aggregate health.', missingEvidence: 'Continue watching independent probes; reopen if failures persist beyond maintenance.',
+    evidence: [
+      { id: 'NOI-1', source: 'Synthetic probes', title: 'One failure among otherwise healthy probes', detail: '1/60 probes failed. The next three checks succeeded from independent locations.' },
+      { id: 'NOI-2', source: 'Maintenance calendar', title: 'Instance rotation is scheduled', detail: 'The failed probe occurred within the approved five-minute maintenance interval.' },
+      { id: 'NOI-3', source: 'Error-rate monitor', title: 'No customer error-rate regression', detail: 'Customer request success rate remains at 99.98%; no correlated exceptions were captured.' },
+    ],
+    metric: { name: 'Failed synthetic probes', unit: '%', baseline: 0, breached: 1.67, threshold: 5, direction: 'above' },
+    action: { title: 'Suppress this maintenance notification and keep watching', detail: 'Suppress this incident only after independent checks recover; a new failure outside the correlation window creates a fresh incident.', risk: 'No traffic, configuration, or code changes.', rollback: 'Reopen investigation if new probes fail outside the maintenance interval.', evidenceIds: ['NOI-1', 'NOI-2', 'NOI-3'], mode: 'observe' },
+  },
+  {
+    id: 'credential-errors', kind: 'error', title: 'Partner webhooks fail after credential rotation',
+    service: 'partner-webhooks', region: 'us-east-1', severity: 'P2', team: 'Partner integrations',
+    sources: ['Error tracker', 'Delivery receipts', 'Secret rotation audit'],
+    impact: '18% of outbound partner notifications receive 401 responses. Failed deliveries remain in the retry queue.',
+    hypothesis: 'The signing-key rotation reached the sender before the partner accepted the new key.',
+    alternative: 'A partner-side authentication configuration change may be responsible.', missingEvidence: 'Obtain partner confirmation that the replacement key is active.',
+    evidence: [
+      { id: 'ERR-1', source: 'Error tracker', title: '401 responses isolated to one partner', detail: '18% of all outbound delivery attempts fail; every failure targets partner Northstar. Other partners return normal receipts.' },
+      { id: 'ERR-2', source: 'Delivery receipts', title: 'Delivery is delayed, not discarded', detail: 'Retry queue contains 1,420 retained events; no event has exceeded the retention deadline.' },
+      { id: 'ERR-3', source: 'Secret rotation audit', title: 'Sender advanced to the new key version', detail: 'Sender switched signing key version at the first failure. No partner acknowledgement has been recorded. Key values are redacted.' },
+    ],
+    metric: { name: 'Webhook authentication errors', unit: '%', baseline: 0.1, breached: 18, threshold: 2, direction: 'above' },
+    action: { title: 'Coordinate the key handoff with the partner owner', detail: 'Preserve queued deliveries. Request partner validation before rotating again or replaying messages.', risk: 'An uncoordinated retry or key change could prolong the outage.', rollback: 'Use the partner-approved transition plan; do not expose credential values.', evidenceIds: ['ERR-1', 'ERR-2', 'ERR-3'], mode: 'human' },
+  },
+];
+
+export function getScenario(id: string): IncidentScenario {
+  const scenario = OPERATIONS_SCENARIOS.find((item) => item.id === id);
+  if (!scenario) throw new Error('Unknown operations scenario.');
+  return scenario;
+}
