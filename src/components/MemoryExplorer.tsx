@@ -67,7 +67,7 @@ export function MemoryExplorer({ agents, embeddingModel }: MemoryExplorerProps) 
           <div className="flex items-center gap-2">
             <Cpu className="h-4 w-4 text-cyan-400" />
             <h2 className="text-sm font-semibold text-slate-100">
-              Multi-Model AI Gateway Routing Table
+              Agent Model Routing
             </h2>
           </div>
           <span className="font-mono text-[11px] text-slate-400">
@@ -81,7 +81,7 @@ export function MemoryExplorer({ agents, embeddingModel }: MemoryExplorerProps) 
               <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
                 <th className="py-2.5 pr-4">Agent</th>
                 <th className="py-2.5 pr-4">Model Profile</th>
-                <th className="py-2.5 pr-4">Live AI Gateway Model</th>
+                <th className="py-2.5 pr-4">Configured Model</th>
                 <th className="py-2.5">Scoped Permissions</th>
               </tr>
             </thead>

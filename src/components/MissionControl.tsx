@@ -141,7 +141,7 @@ export function MissionControl({
               onClick={onOpenSettings}
               className="rounded-lg border border-amber-500/50 bg-amber-950/30 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-950/50"
             >
-              Set AI Gateway Key
+              Set OpenAI API Key
             </button>
           )}
           {activeTicket.pr && (
